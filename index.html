@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <title>最小可玩消方塊遊戲</title>
+  <style>
+    body { font-family: sans-serif; text-align: center; background: #f0f0f0; }
+    #score { font-size: 1.2em; margin: 10px; }
+    #gameCanvas { background: #fff; border: 2px solid #333; display: block; margin: 0 auto; }
+    #restart { margin: 10px; }
+  </style>
+</head>
+<body>
+  <h2>消方塊遊戲</h2>
+  <div id="score">分數: 0</div>
+  <canvas id="gameCanvas" width="400" height="400"></canvas>
+  <div>按 <b>R</b> 鍵重來</div>
+  <script>
+    const SIZE = 20;
+    const CELL = 20;
+    const COLORS = ['#e74c3c','#3498db','#f1c40f','#2ecc71'];
+    let grid, score;
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreDiv = document.getElementById('score');
+
+    function randomColor() {
+      return COLORS[Math.floor(Math.random()*COLORS.length)];
+    }
+
+    function init() {
+      grid = Array.from({length: SIZE}, () => Array.from({length: SIZE}, randomColor));
+      score = 0;
+      draw();
+      updateScore();
+    }
+
+    function updateScore() {
+      scoreDiv.textContent = '分數: ' + score;
+    }
+
+    function draw() {
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      for(let y=0;y<SIZE;y++){
+        for(let x=0;x<SIZE;x++){
+          if(grid[y][x]){
+            ctx.fillStyle = grid[y][x];
+            ctx.fillRect(x*CELL, y*CELL, CELL-1, CELL-1);
+          } else {
+            ctx.clearRect(x*CELL, y*CELL, CELL, CELL);
+          }
+        }
+      }
+    }
+
+    function flood(x, y, color, visited) {
+      if(x<0||x>=SIZE||y<0||y>=SIZE) return [];
+      if(grid[y][x]!==color) return [];
+      if(visited[y][x]) return [];
+      visited[y][x]=true;
+      let res=[[x,y]];
+      [[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy])=>{
+        res=res.concat(flood(x+dx,y+dy,color,visited));
+      });
+      return res;
+    }
+
+    function removeBlocks(blocks) {
+      blocks.forEach(([x,y])=>grid[y][x]=null);
+      // 下落
+      for(let x=0;x<SIZE;x++){
+        let col=[];
+        for(let y=SIZE-1;y>=0;y--){
+          if(grid[y][x]) col.push(grid[y][x]);
+        }
+        for(let y=SIZE-1;y>=0;y--){
+          grid[y][x]=col[SIZE-1-y]||null;
+        }
+      }
+      // 左移
+      let write=0;
+      for(let x=0;x<SIZE;x++){
+        if(grid[SIZE-1][x]){
+          if(write!==x){
+            for(let y=0;y<SIZE;y++){
+              grid[y][write]=grid[y][x];
+              grid[y][x]=null;
+            }
+          }
+          write++;
+        }
+      }
+    }
+
+    canvas.addEventListener('click', e=>{
+      const rect = canvas.getBoundingClientRect();
+      const x = Math.floor((e.clientX-rect.left)/CELL);
+      const y = Math.floor((e.clientY-rect.top)/CELL);
+      if(x<0||x>=SIZE||y<0||y>=SIZE) return;
+      if(!grid[y][x]) return;
+      let visited=Array.from({length:SIZE},()=>Array(SIZE).fill(false));
+      let blocks=flood(x,y,grid[y][x],visited);
+      if(blocks.length>=2){
+        removeBlocks(blocks);
+        score+=blocks.length*blocks.length;
+        updateScore();
+        draw();
+      }
+    });
+
+    document.addEventListener('keydown', e=>{
+      if(e.key==='r'||e.key==='R') init();
+    });
+
+    init();
+  </script>
+</body>
+</html>
